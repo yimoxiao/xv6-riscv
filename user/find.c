@@ -1,8 +1,13 @@
 #include "kernel/types.h"
 #include "kernel/stat.h"
+#include "kernel/param.h"
 #include "user/user.h"
 #include "kernel/fs.h"
 #include "kernel/fcntl.h"
+
+int use_exec = 0;
+int exec_argc = 0;
+char* exec_argv[MAXARG];
 
 char*
 fmtname(char *path)
@@ -47,7 +52,18 @@ find(char *path, char* tar)
   case T_FILE:
     fmt_name = fmtname(path);
     if (strcmp(tar, fmt_name) == 0) {
+      if(use_exec){
+        int pid = fork();
+        if(pid == 0){
+         exec_argv[exec_argc] = path;
+          exec(exec_argv[0], exec_argv);
+          exit(0);
+        } else {
+          wait(0);
+        }
+      }else{
         printf("%s\n", path);
+      }
     }
     break;
   case T_DIR:
@@ -80,9 +96,20 @@ find(char *path, char* tar)
 int
 main(int argc, char *argv[])
 {
-  if (argc != 3)
+  if(argc < 3) {
     exit(1);
-  
+  }
+  if(argc > 5) {
+    if(strcmp(argv[3], "-exec") == 0) {
+      use_exec = 1;
+      for(int i = 4; i < argc; ++i) {
+        exec_argv[exec_argc++] = argv[i];
+      }
+    } else {
+      exit(1);
+    }
+  }
+
   find(argv[1], argv[2]);
   exit(0);
 }
